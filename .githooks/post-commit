@@ -1,2 +1,3 @@
 #!/bin/sh
-node "../docs.furries.ph/scripts/record-update-commit.mjs"
+# The recorder is part of this repository, so a commit never runs code from another folder.
+node "$(dirname "$0")/update-log/record-update-commit.mjs"

@@ -24,14 +24,14 @@ if (!CRON_SECRET) {
   process.exit(1)
 }
 
-async function reconcileSocialEntitlements() {
+async function reconcileSocialEntitlements(after) {
   const res = await fetch(`${API_URL}/api/internal/social-entitlements/reconcile`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'X-Cron-Secret': CRON_SECRET,
     },
-    body: JSON.stringify({}),
+    body: JSON.stringify(after ? { after } : {}),
   })
 
   if (!res.ok) {
@@ -43,13 +43,19 @@ async function reconcileSocialEntitlements() {
 
 async function main() {
   console.log(`[${new Date().toISOString()}] Reconciling active social entitlements...`)
-  const result = await reconcileSocialEntitlements()
-  console.log(`Scanned ${result.scanned ?? 0} attendee(s); reconciled ${result.reconciled ?? 0}; failed ${result.failed ?? 0}.`)
-
-  if (Array.isArray(result.failures) && result.failures.length > 0) {
-    for (const failure of result.failures.slice(0, 20)) {
-      console.log(`- ${failure.attendeeId}: ${failure.error}`)
-    }
+  const total = { scanned: 0, reconciled: 0, failed: 0 }
+  const failures = []
+  // One call checks one page of attendees. The answer says where the next call continues.
+  for (let after = ''; ;) {
+    const result = await reconcileSocialEntitlements(after)
+    for (const key of Object.keys(total)) total[key] += result[key] ?? 0
+    if (Array.isArray(result.failures)) failures.push(...result.failures)
+    if (typeof result.next !== 'string' || result.next <= after) break
+    after = result.next
+  }
+  console.log(`Scanned ${total.scanned} attendee(s); reconciled ${total.reconciled}; failed ${total.failed}.`)
+  for (const failure of failures.slice(0, 20)) {
+    console.log(`- ${failure.attendeeId}: ${failure.error}`)
   }
 }
 

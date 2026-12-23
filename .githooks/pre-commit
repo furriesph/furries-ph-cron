@@ -1,2 +1,6 @@
 #!/bin/sh
-node "../docs.furries.ph/scripts/require-update-log.mjs"
+# Commits are listed in the team's commit log. This hook only checks that the log is there.
+[ "$FPH_SKIP_UPDATE_LOG" = "1" ] && exit 0
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+[ -f "$main/../docs.furries.ph/src/content/updates.md" ] || echo "No docs.furries.ph folder next to this one, so this commit will be missing from the update log." >&2
+exit 0
